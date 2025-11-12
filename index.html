@@ -1,0 +1,384 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>TikTok HD Downloader – Your Own API</title>
+  <meta name="description" content="Download any TikTok video in HD using your own API. Free, no app, works on Android/iPhone/PC.">
+  
+  <style>
+    :root { 
+      --p: #ff0050; 
+      --bg: #111; 
+      --txt: #fff; 
+    }
+    
+    body {
+      background: var(--bg);
+      color: var(--txt);
+      font-family: Arial, Helvetica, sans-serif;
+      margin: 0;
+      padding: 0;
+      display: flex;
+      min-height: 100vh;
+      align-items: center;
+      justify-content: center;
+    }
+    
+    .box {
+      background: #1a1a1a;
+      padding: 30px 20px;
+      border-radius: 12px;
+      max-width: 420px;
+      width: 100%;
+      text-align: center;
+      box-shadow: 0 4px 20px rgba(0,0,0,.5);
+    }
+    
+    h1 {
+      margin: 0 0 20px;
+      font-size: 1.6rem;
+      color: var(--p);
+    }
+    
+    input {
+      width: 100%;
+      padding: 12px;
+      margin: 12px 0;
+      border: none;
+      border-radius: 6px;
+      font-size: 1rem;
+      box-sizing: border-box;
+    }
+    
+    button {
+      background: var(--p);
+      color: #fff;
+      padding: 12px 20px;
+      border: none;
+      border-radius: 6px;
+      cursor: pointer;
+      font-weight: bold;
+      margin-top: 8px;
+      font-size: 1rem;
+    }
+    
+    button:disabled {
+      opacity: .6;
+      cursor: not-allowed;
+    }
+    
+    .quality-selector {
+      margin: 15px 0;
+      display: none;
+    }
+    
+    .quality-btn {
+      background: #333;
+      color: #fff;
+      margin: 4px;
+      padding: 6px 12px;
+      border-radius: 4px;
+      cursor: pointer;
+      font-size: .9rem;
+      border: none;
+    }
+    
+    .quality-btn.active {
+      background: var(--p);
+    }
+    
+    .load {
+      display: none;
+      color: #ff0;
+      margin: 15px 0;
+    }
+    
+    .result {
+      display: none;
+      margin-top: 20px;
+    }
+    
+    .result.show {
+      display: block;
+    }
+    
+    video {
+      width: 100%;
+      max-height: 500px;
+      border-radius: 8px;
+      margin-bottom: 10px;
+      background: #000;
+    }
+    
+    .dl {
+      display: inline-block;
+      background: var(--p);
+      color: #fff;
+      padding: 10px 20px;
+      border-radius: 6px;
+      text-decoration: none;
+      margin: 10px 0;
+    }
+    
+    .info {
+      margin: 8px 0;
+      font-size: .9rem;
+    }
+    
+    .err {
+      color: #f55;
+      margin: 10px 0;
+    }
+    
+    .legal {
+      font-size: .75rem;
+      color: #888;
+      margin-top: 30px;
+      line-height: 1.4;
+    }
+    
+    .success {
+      color: #4CAF50;
+      margin: 10px 0;
+    }
+  </style>
+</head>
+<body>
+  <div class="box">
+    <h1>My TikTok Downloader</h1>
+    <input type="text" id="url" placeholder="Paste TikTok URL here..." autocomplete="off">
+    <button id="getBtn">Get Video</button>
+
+    <div class="quality-selector" id="qualitySelector">
+      <p>Select Quality:</p>
+      <button class="quality-btn active" data-quality="hd">HD</button>
+      <button class="quality-btn" data-quality="sd">SD</button>
+      <button class="quality-btn" data-quality="low">Low</button>
+    </div>
+
+    <div class="load" id="load">Processing your video…</div>
+
+    <div class="result" id="result">
+      <video id="vid" controls></video><br>
+      <a id="down" class="dl" download>Download MP4</a>
+      <p class="info" id="info"></p>
+      <p class="success" id="success"></p>
+      <p class="err" id="err"></p>
+    </div>
+
+    <p class="legal">
+      <strong>Note:</strong> Using your own TikTok Downloader API. 
+      Only download videos you own or have permission to save.
+    </p>
+  </div>
+
+  <script>
+    // DOM Elements
+    const urlInput   = document.getElementById('url');
+    const getBtn     = document.getElementById('getBtn');
+    const load       = document.getElementById('load');
+    const result     = document.getElementById('result');
+    const vid        = document.getElementById('vid');
+    const down       = document.getElementById('down');
+    const info       = document.getElementById('info');
+    const success    = document.getElementById('success');
+    const err        = document.getElementById('err');
+    const qualitySel = document.getElementById('qualitySelector');
+
+    // Your API Configuration
+    const MY_API_URL = 'https://tiktok-downloader-api.onrender.com/api/tiktok';
+    const BACKUP_API = 'https://api.tiklydown.net/api/download';
+
+    // API Functions
+    const APIs = [
+      // Your Own API
+      async function myAPI(url) {
+        try {
+          const response = await fetch(MY_API_URL, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ url: url })
+          });
+          
+          if (!response.ok) {
+            throw new Error(`API error: ${response.status}`);
+          }
+          
+          const data = await response.json();
+          return data;
+        } catch (error) {
+          console.log('My API failed:', error);
+          throw error;
+        }
+      },
+      
+      // Backup API
+      async function backupAPI(url) {
+        try {
+          const response = await fetch(BACKUP_API, {
+            method: 'POST',
+            headers: {
+              'Content-Type': 'application/json',
+            },
+            body: JSON.stringify({ url: url })
+          });
+          
+          const data = await response.json();
+          return data;
+        } catch (error) {
+          console.log('Backup API failed:', error);
+          throw error;
+        }
+      }
+    ];
+
+    // Core Video Fetching Function
+    async function fetchVideo(tiktokUrl) {
+      for (const api of APIs) {
+        try {
+          console.log('Trying API...');
+          const data = await api(tiktokUrl);
+          
+          // Handle Your API Response Format
+          if (data?.success) {
+            success.textContent = '✅ Using Your Own API';
+            const videoUrl = `https://tiktok-downloader-api.onrender.com${data.videoUrl}`;
+            return {
+              hd: videoUrl,
+              sd: videoUrl, 
+              low: videoUrl,
+              music: '',
+              title: data.title || 'tiktok_video',
+              duration: 0,
+              source: 'your_api'
+            };
+          }
+          
+          // Handle Backup API Response Format
+          if (data?.video_url || data?.video?.hd) {
+            success.textContent = '✅ Using Backup API';
+            const videoUrl = data.video_url || data.video.hd;
+            return {
+              hd: videoUrl,
+              sd: data.video?.sd || videoUrl,
+              low: data.video?.low || videoUrl,
+              music: data.music || data.audio?.url || '',
+              title: data.title || data.desc || 'tiktok_video',
+              duration: data.duration || 0,
+              source: 'backup_api'
+            };
+          }
+          
+        } catch (error) {
+          console.log('API attempt failed:', error);
+          // Continue to next API
+        }
+      }
+      
+      throw new Error('All APIs failed. Video may be private, region-locked, or URL invalid.');
+    }
+
+    // UI Event Handlers
+    getBtn.onclick = async () => {
+      const rawUrl = urlInput.value.trim();
+      
+      // Basic URL validation
+      if (!rawUrl) {
+        return showError('Please enter a TikTok URL');
+      }
+      
+      if (!rawUrl.includes('tiktok.com')) {
+        return showError('Please enter a valid TikTok URL');
+      }
+
+      // Reset UI
+      resetUI();
+      load.style.display = 'block';
+      getBtn.disabled = true;
+
+      try {
+        const videoMeta = await fetchVideo(rawUrl);
+        
+        // Store for quality selector
+        window.videoMeta = videoMeta;
+
+        // Show video with default quality (HD)
+        showVideo(videoMeta.hd, 'HD Quality', videoMeta);
+        
+      } catch (error) {
+        showError(error.message);
+      } finally {
+        load.style.display = 'none';
+        getBtn.disabled = false;
+      }
+    };
+
+    // Show Video in UI
+    function showVideo(src, qualityLabel, meta) {
+      vid.src = src;
+      down.href = src;
+      
+      // Create safe filename
+      const safeTitle = meta.title.replace(/[^\w\s-]/g, '').replace(/\s+/g, '_');
+      down.download = `${safeTitle}_${qualityLabel.replace(/\s/g, '')}.mp4`;
+      
+      info.textContent = `${qualityLabel} • ${meta.duration || 'Unknown'}s • ${meta.title}`;
+      result.classList.add('show');
+      qualitySel.style.display = 'block';
+    }
+
+    // Quality Selector Handler
+    qualitySel.addEventListener('click', (e) => {
+      const btn = e.target.closest('.quality-btn');
+      if (!btn || !window.videoMeta) return;
+      
+      const quality = btn.dataset.quality;
+      const meta = window.videoMeta;
+
+      // Update active button
+      document.querySelectorAll('.quality-btn').forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+
+      // Quality mapping
+      const qualityLabels = {
+        hd: 'HD Quality',
+        sd: 'SD Quality', 
+        low: 'Low Quality'
+      };
+      
+      const videoUrl = meta[quality] || meta.hd;
+      showVideo(videoUrl, qualityLabels[quality], meta);
+    });
+
+    // Utility Functions
+    function resetUI() {
+      err.textContent = '';
+      success.textContent = '';
+      result.classList.remove('show');
+      qualitySel.style.display = 'none';
+      vid.src = '';
+    }
+
+    function showError(message) {
+      err.textContent = message;
+      result.classList.remove('show');
+      qualitySel.style.display = 'none';
+    }
+
+    // Enter key support
+    urlInput.addEventListener('keypress', (e) => {
+      if (e.key === 'Enter') {
+        getBtn.click();
+      }
+    });
+
+    // Auto-focus on input
+    window.addEventListener('load', () => {
+      urlInput.focus();
+    });
+  </script>
+</body>
+</html>
